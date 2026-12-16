@@ -1,0 +1,15 @@
+scikit-learn
+pandas
+torch
+torchvision
+pillow
+langchain
+langchain-community
+langgraph
+chromadb
+pypdf
+mcp
+streamlit
+python-dotenv
+langchain-groq
+fpdf
