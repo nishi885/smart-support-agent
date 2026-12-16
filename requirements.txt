@@ -13,3 +13,4 @@ streamlit
 python-dotenv
 langchain-groq
 fpdf
+sentence-transformers
