@@ -1,4 +1,5 @@
 import os
+import json
 import streamlit as st
 import pandas as pd
 from PIL import Image
@@ -11,7 +12,7 @@ st.set_page_config(
     layout="wide"
 )
 
-# Sidebar: System Status & Quick Controls
+
 with st.sidebar:
     st.header("⚙️ System Control Panel")
     st.success("● MCP Server: Connected")
@@ -35,7 +36,7 @@ tab1, tab2, tab3 = st.tabs([
     "🏗️ Architecture & Tech Stack"
 ])
 
-# ==================== TAB 1: LIVE AGENT ====================
+
 with tab1:
     col1, col2 = st.columns([1, 1.35], gap="large")
 
@@ -123,7 +124,7 @@ with tab1:
         else:
             st.info("Configure customer ticket parameters on the left and click **Execute Autonomous Agent**.")
 
-# ==================== TAB 2: LIVE MCP DATABASE ====================
+
 with tab2:
     st.subheader("🗄️ Live E-Commerce Order State (Exposed via MCPServer)")
     st.write("This table reflects real-time mutations performed by the AI agent's `process_refund` MCP tool.")
@@ -132,15 +133,43 @@ with tab2:
     df_orders.columns = ["Order ID", "Product Name", "Delivery Status", "Amount (INR)", "Refund Processed"]
     st.dataframe(df_orders, use_container_width=True, hide_index=True)
 
-# ==================== TAB 3: ARCHITECTURE ====================
+
+# ==================== TAB 3: ARCHITECTURE & METRICS ====================
 with tab3:
     st.subheader("🏗️ 5-Layer Production AI Architecture")
     st.markdown("""
     | Layer | Technology | Role in Pipeline |
     | :--- | :--- | :--- |
-    | **1. Predictive ML** | `Scikit-Learn (Random Forest)` | Evaluates customer inactivity, return frequency, and ticket history to flag high churn-risk users. |
+    | **1. Predictive ML** | `Scikit-Learn (Random Forest)` | Trained on 5,630 real Kaggle e-commerce records to flag high churn-risk users. |
     | **2. Computer Vision** | `PyTorch (ResNet18 CNN)` | Inspects customer-uploaded images to verify physical product damage before refund approval. |
-    | **3. GenAI RAG** | `ChromaDB + HuggingFace MiniLM` | Performs semantic search over official company PDF policies to prevent policy hallucinations. |
-    | **4. Tool Protocol** | `FastMCP / MCPServer` | Exposes live database read/write operations (`check_order_status`, `process_refund`) safely to the agent. |
+    | **3. GenAI RAG** | `ChromaDB + HuggingFace MiniLM` | Performs semantic search over official company PDF policies to prevent hallucinations. |
+    | **4. Tool Protocol** | `FastMCP / MCPServer` | Exposes live database read/write operations (`check_order_status`, `process_refund`) safely. |
     | **5. Agentic Brain** | `LangGraph StateGraph` | Coordinates all 4 modules sequentially and executes autonomous refund decisions. |
     """)
+
+    st.divider()
+    st.subheader("📈 Live ML Model Evaluation (Real Kaggle Dataset)")
+    metrics_path = "models/ml_metrics.json"
+    if os.path.exists(metrics_path):
+        with open(metrics_path, "r") as f:
+            metrics = json.load(f)
+
+        k1, k2, k3, k4 = st.columns(4)
+        k1.metric("ROC-AUC Score", f"{metrics['roc_auc']:.4f}")
+        k2.metric("Recall (Churn)", f"{metrics['recall']:.4f}")
+        k3.metric("Precision", f"{metrics['precision']:.4f}")
+        k4.metric("F1-Score", f"{metrics['f1_score']:.4f}")
+
+        st.caption(
+            f"Dataset: {metrics.get('dataset_source', 'Kaggle E-Commerce')} | "
+            f"Churn Rate: {metrics['churn_rate']:.2%}"
+        )
+
+        st.markdown("#### Feature Importance")
+        fi_df = pd.DataFrame(
+            list(metrics["feature_importance"].items()),
+            columns=["Feature", "Importance"]
+        ).sort_values("Importance", ascending=False)
+        st.bar_chart(fi_df.set_index("Feature"))
+    else:
+        st.info("Run `python -m src.train_churn` to generate live model metrics.")

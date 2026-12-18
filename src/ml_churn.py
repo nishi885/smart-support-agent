@@ -1,37 +1,45 @@
 import os
-import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
 import joblib
+import pandas as pd
 
 MODEL_PATH = "models/churn_model.pkl"
 
-def train_churn_model():
-    # Dummy dataset: customer behavior
-    data = pd.DataFrame({
-        'days_inactive': [5, 60, 12, 90, 3, 45, 75, 10, 85, 2],
-        'returns': [0, 4, 1, 5, 0, 3, 4, 0, 6, 0],
-        'tickets': [1, 6, 2, 8, 0, 5, 7, 1, 9, 0],
-        'churn': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0]
-    })
-    
-    X = data[['days_inactive', 'returns', 'tickets']]
-    y = data['churn']
-    
-    model = RandomForestClassifier(n_estimators=20, random_state=42)
-    model.fit(X, y)
-    
-    os.makedirs("models", exist_ok=True)
-    joblib.dump(model, MODEL_PATH)
-    print("ML Churn Model trained and saved!")
+_model = None
+if os.path.exists(MODEL_PATH):
+    _model = joblib.load(MODEL_PATH)
 
-def predict_churn(days_inactive: int, returns: int, tickets: int) -> str:
-    if not os.path.exists(MODEL_PATH):
-        train_churn_model()
-        
-    model = joblib.load(MODEL_PATH)
-    pred = model.predict([[days_inactive, returns, tickets]])[0]
-    return "High Risk (Churn)" if pred == 1 else "Loyal Customer"
+def predict_churn(
+    days_inactive: int,
+    returns: int = 0,
+    tickets: int = 0,
+    tenure_months: int = 6,
+    satisfaction_score: int = 2
+) -> str:
+    """
+    Predicts customer churn risk using the real Kaggle-trained Random Forest model.
+    Maps incoming agent telemetry to the trained model's feature schema.
+    """
+    if _model is None:
+        return "Model not trained yet. Run: python -m src.train_churn"
 
-if __name__ == "__main__":
-    train_churn_model()
-    print("Test Prediction:", predict_churn(55, 4, 6))
+
+    complain_flag = 1 if tickets > 0 else 0
+   
+    estimated_orders = max(1, returns + 1)
+
+    input_df = pd.DataFrame([{
+        "days_inactive": days_inactive,
+        "order_count": estimated_orders,
+        "tickets": complain_flag,
+        "tenure_months": tenure_months,
+        "satisfaction_score": satisfaction_score
+    }])
+
+    prob = float(_model.predict_proba(input_df)[0][1])
+
+    if prob >= 0.50:
+        return f"High Risk of Churn (Probability: {prob:.1%}) — Trigger Priority Retention!"
+    elif prob >= 0.30:
+        return f"Moderate Risk of Churn (Probability: {prob:.1%}) — Monitor & Assist."
+    else:
+        return f"Low Risk of Churn (Probability: {prob:.1%}) — Standard Handling."
